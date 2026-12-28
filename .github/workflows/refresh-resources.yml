@@ -1,0 +1,76 @@
+name: refresh-resources
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-resources
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refresh Python resources
+        run: |
+          brew tap farhad-aman/tap
+          brew trust farhad-aman/tap
+          repository=$(brew --repository farhad-aman/tap)
+          cp Formula/firelink.rb "$repository/Formula/firelink.rb"
+          brew update-python-resources firelink
+          cp "$repository/Formula/firelink.rb" Formula/firelink.rb
+
+      - name: Bump revision and push if changed
+        run: |
+          if git diff --quiet Formula/firelink.rb; then
+            echo "Python resources already up to date."
+            exit 0
+          fi
+
+          ytdlp_ver=$(python3 - <<'PY'
+          import pathlib, re
+
+          path = pathlib.Path("Formula/firelink.rb")
+          text = path.read_text(encoding="utf-8")
+
+          rev_re = re.compile(r"^(  revision )(\d+)$", re.MULTILINE)
+          if rev_re.search(text):
+              text = rev_re.sub(lambda m: f"{m.group(1)}{int(m.group(2)) + 1}", text, count=1)
+          else:
+              updated, count = re.subn(
+                  r'^(  license "[^"]+")$',
+                  r"\1\n  revision 1",
+                  text,
+                  count=1,
+                  flags=re.MULTILINE,
+              )
+              if count != 1:
+                  raise SystemExit("Could not find license line to insert revision after")
+              text = updated
+
+          path.write_text(text, encoding="utf-8")
+
+          match = re.search(r"yt_dlp-([0-9.]+)\.tar\.gz", text)
+          print(match.group(1) if match else "")
+          PY
+          )
+
+          ruby -c Formula/firelink.rb
+
+          msg="firelink: refresh python resources"
+          if [ -n "$ytdlp_ver" ]; then
+            msg="firelink: refresh python resources (yt-dlp $ytdlp_ver)"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/firelink.rb
+          git commit -m "$msg"
+          git push
