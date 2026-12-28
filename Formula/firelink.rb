@@ -3,8 +3,8 @@ class Firelink < Formula
 
   desc "Terminal download manager over aria2c"
   homepage "https://github.com/farhad-aman/firelink"
-  url "https://github.com/farhad-aman/firelink/archive/refs/tags/v0.7.0.tar.gz"
-  sha256 "73d795331015c45c247b20253cea196b3628945008491dde77cf8920b3bc07cd"
+  url "https://github.com/farhad-aman/firelink/archive/refs/tags/v0.8.0.tar.gz"
+  sha256 "7be4868fb9ca6f99e83cd70967a98b20fc02acc0566fb8ede1f216108c0a2d75"
   license "MIT"
 
   depends_on "aria2"
